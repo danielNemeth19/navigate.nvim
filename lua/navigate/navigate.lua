@@ -24,7 +24,8 @@ end
 
 local queries = {
   class = "(class_definition name: (identifier) @class.name)",
-  class_match = "(class_definition name: (identifier) @class.name body: (block [ (function_definition name: (identifier) @method.name) @method (decorated_definition definition: (function_definition name: (identifier) @method.name) @method) ])) @class",
+  class_match =
+  "(class_definition name: (identifier) @class.name body: (block [ (function_definition name: (identifier) @method.name) @method (decorated_definition definition: (function_definition name: (identifier) @method.name) @method) ])) @class",
   func = "(function_definition name: (identifier) @function.name)",
   method = "(class_definition body: (block (function_definition name: (identifier) @method.name)))"
 }
@@ -71,43 +72,62 @@ function Navigate:get_symbols(symbol)
   end
   local tree = parser:parse()[1]
   local root = tree:root()
-  ---@type navigate.Captures
-  local captures = {}
-  local qs = queries[symbol]
-  local query = vim.treesitter.query.parse(parser:lang(), qs)
-  for id, node in query:iter_captures(root, 0) do
-    local p1, p2, p3, p4 = node:range()
-    local pos_info = {
-      p1 = p1,
-      p2 = p2,
-      p3 = p3,
-      p4 = p4
-    }
-    local capture_info = {
-      capture_name = query.captures[id],
-      type = node:type(),
-      range = pos_info,
-      text = vim.treesitter.get_node_text(node, 0),
-    }
-    table.insert(captures, capture_info)
+  -- ---@type navigate.Captures
+  -- local captures = {}
+  -- local qs = queries[symbol]
+  -- local query = vim.treesitter.query.parse(parser:lang(), qs)
+  -- for id, node in query:iter_captures(root, 0) do
+  -- local p1, p2, p3, p4 = node:range()
+  -- local pos_info = {
+  -- p1 = p1,
+  -- p2 = p2,
+  -- p3 = p3,
+  -- p4 = p4
+  -- }
+  -- local capture_info = {
+  -- capture_name = query.captures[id],
+  -- type = node:type(),
+  -- range = pos_info,
+  -- text = vim.treesitter.get_node_text(node, 0),
+  -- }
+  -- table.insert(captures, capture_info)
+  -- end
 
-    local qs_2 = queries["class_match"]
-    local query_2 = vim.treesitter.query.parse(parser:lang(), qs_2)
-    for _, match in query_2:iter_matches(root, 0) do
-      P(match)
-      local match_result = {}
-      for capture_id, nodes in pairs(match) do
-        local node = nodes[1]
-        match_result[query_2.captures[capture_id]] = {
-          text = vim.treesitter.get_node_text(node, 0),
-          range = { node:range() },
-          type = node:type()
-        }
-      end
-    -- P(match_result)
+  local qs = queries["class_match"]
+  local query = vim.treesitter.query.parse(parser:lang(), qs)
+  local match_result = {}
+  for index, match in query:iter_matches(root, 0) do
+    P("outer index: " .. index)
+    local entry = {}
+    for capture_id, nodes in pairs(match) do
+      -- local node = nodes[1]
+      -- entry[query.captures[capture_id]] = {
+        -- text = vim.treesitter.get_node_text(node, 0),
+        -- range = { node:range() },
+        -- type = node:type()
+      -- }
+      entry[query.captures[capture_id]] = nodes[1]
+    end
+    local class = entry["class"]
+    local key = class:id()
+    P(key)
+    table.insert(match_result, entry)
+  end
+  self:describe(match_result)
+  P(match_result)
+  return match_result
+end
+
+function Navigate:describe(t, indent)
+  indent = indent or ""
+  for k, v in pairs(t) do
+    if type(v) == "table" then
+      print(indent .. tostring(k) .. ": table (" .. vim.tbl_count(v) .. " entries)")
+      self:describe(v, indent .. "  ")
+    else
+      print(indent .. tostring(k) .. ": " .. type(v))
     end
   end
-  return captures
 end
 
 ---@param fn string
@@ -130,6 +150,9 @@ end
 function Navigate:navigate_symbols(symbol_type)
   local fn = self:get_filename()
   local symbols = self:get_symbols(symbol_type)
+  if true then
+    return
+  end
   if symbols then
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
     local lines = vim.tbl_map(function(item)
