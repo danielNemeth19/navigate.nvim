@@ -93,7 +93,7 @@ function Navigate:get_symbols(symbol)
   -- table.insert(captures, capture_info)
   -- end
 
-  local qs = queries["class_match"]
+  local qs = queries[symbol]
   local query = vim.treesitter.query.parse(parser:lang(), qs)
   local match_result = {}
   for index, match in query:iter_matches(root, 0) do
