@@ -70,8 +70,6 @@ function Navigate:get_symbols(symbol)
     print('no parser created')
     return
   end
-  local tree = parser:parse()[1]
-  local root = tree:root()
   -- ---@type navigate.Captures
   -- local captures = {}
   -- local qs = queries[symbol]
@@ -93,27 +91,70 @@ function Navigate:get_symbols(symbol)
   -- table.insert(captures, capture_info)
   -- end
 
+  local tree = parser:parse()[1]
+  local root = tree:root()
   local qs = queries[symbol]
   local query = vim.treesitter.query.parse(parser:lang(), qs)
   local match_result = {}
   for index, match in query:iter_matches(root, 0) do
-    P("outer index: " .. index)
     local entry = {}
+    local methods = {}
     for capture_id, nodes in pairs(match) do
       -- local node = nodes[1]
       -- entry[query.captures[capture_id]] = {
-        -- text = vim.treesitter.get_node_text(node, 0),
-        -- range = { node:range() },
-        -- type = node:type()
+      -- text = vim.treesitter.get_node_text(node, 0),
+      -- range = { node:range() },
+      -- type = node:type()
       -- }
+      -- P(query.captures[capture_id])
       entry[query.captures[capture_id]] = nodes[1]
     end
-    local class = entry["class"]
-    local key = class:id()
-    P(key)
-    table.insert(match_result, entry)
+    -- P(entry)
+    local class_node = entry["class"]
+    -- P(vim.treesitter.get_node_text(class, 0))
+    -- P(class:range())
+    local class_name_node = entry["class.name"]
+    -- P(vim.treesitter.get_node_text(class_name, 0))
+    -- P(class_name:range())
+    local method_node = entry["method"]
+    -- P(vim.treesitter.get_node_text(method, 0))
+    -- P(method:range())
+    local method_name_node = entry["method.name"]
+    -- P(vim.treesitter.get_node_text(method_name, 0))
+    -- P(method_name:range())
+    local key = class_node:id()
+    -- P(key)
+    -- table.insert(match_result, entry)
+    -- local item =
+    -- table.insert(methods, vim.treesitter.get_node_text(nodes[1], 0))
+    -- match_result[key] = vim.treesitter.get_node_text(class_name, 0)
+    local klass = match_result[key]
+    if klass == nil then
+      local start_r, start_c, end_r, end_c = class_node:range()
+      local pos_info = {
+        start_row = start_r,
+        start_col = start_c,
+        end_row = end_r,
+        end_col = end_c
+      }
+      match_result[key] = {
+        class_name = vim.treesitter.get_node_text(class_name_node, 0),
+        pos = pos_info,
+        methods = {}
+      }
+      klass = match_result[key]
+    end
+    local method_name = vim.treesitter.get_node_text(method_name_node, 0)
+    local start_r, start_c, end_r, end_c = method_name_node:range()
+    local pos_info = {
+      start_row = start_r,
+      start_col = start_c,
+      end_row = end_r,
+      end_col = end_c
+    }
+    klass['methods'][method_name] = pos_info
   end
-  self:describe(match_result)
+  -- self:describe(match_result)
   P(match_result)
   return match_result
 end
