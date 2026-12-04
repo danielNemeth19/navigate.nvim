@@ -4,6 +4,13 @@ local lang = "python"
 
 local python_code = [[
 import json
+from typing import TypedDict
+
+
+class MyTypedDict(TypedDict):
+    field_1: str
+    field_2: int
+    field_3: bool
 
 
 class MyClass:

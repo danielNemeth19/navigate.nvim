@@ -39,7 +39,7 @@ local window_config = {
 
 ---@type navigate.keymaps
 local keymap_presets = {
-  class = "sc",
+  class_match = "sc",
   method = "sm",
   func = "sf",
 }

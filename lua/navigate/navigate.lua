@@ -63,7 +63,7 @@ function Navigate:create_window_and_buffer(symbol)
 end
 
 ---@param symbol string
----@return navigate.Captures[]|nil
+-- ---@return navigate.Captures[]|nil
 function Navigate:get_symbols(symbol)
   local parser = vim.treesitter.get_parser(0, nil, { error = false })
   if not parser then
@@ -109,7 +109,6 @@ function Navigate:get_symbols(symbol)
       -- P(query.captures[capture_id])
       entry[query.captures[capture_id]] = nodes[1]
     end
-    -- P(entry)
     local class_node = entry["class"]
     -- P(vim.treesitter.get_node_text(class, 0))
     -- P(class:range())
@@ -155,7 +154,6 @@ function Navigate:get_symbols(symbol)
     klass['methods'][method_name] = pos_info
   end
   -- self:describe(match_result)
-  P(match_result)
   return match_result
 end
 
@@ -191,9 +189,6 @@ end
 function Navigate:navigate_symbols(symbol_type)
   local fn = self:get_filename()
   local symbols = self:get_symbols(symbol_type)
-  if true then
-    return
-  end
   if symbols then
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
     local lines = vim.tbl_map(function(item)
