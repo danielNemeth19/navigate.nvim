@@ -70,27 +70,6 @@ function Navigate:get_symbols(symbol)
     print('no parser created')
     return
   end
-  -- ---@type navigate.Captures
-  -- local captures = {}
-  -- local qs = queries[symbol]
-  -- local query = vim.treesitter.query.parse(parser:lang(), qs)
-  -- for id, node in query:iter_captures(root, 0) do
-  -- local p1, p2, p3, p4 = node:range()
-  -- local pos_info = {
-  -- p1 = p1,
-  -- p2 = p2,
-  -- p3 = p3,
-  -- p4 = p4
-  -- }
-  -- local capture_info = {
-  -- capture_name = query.captures[id],
-  -- type = node:type(),
-  -- range = pos_info,
-  -- text = vim.treesitter.get_node_text(node, 0),
-  -- }
-  -- table.insert(captures, capture_info)
-  -- end
-
   local tree = parser:parse()[1]
   local root = tree:root()
   local qs = queries[symbol]
@@ -100,33 +79,13 @@ function Navigate:get_symbols(symbol)
     local entry = {}
     local methods = {}
     for capture_id, nodes in pairs(match) do
-      -- local node = nodes[1]
-      -- entry[query.captures[capture_id]] = {
-      -- text = vim.treesitter.get_node_text(node, 0),
-      -- range = { node:range() },
-      -- type = node:type()
-      -- }
-      -- P(query.captures[capture_id])
       entry[query.captures[capture_id]] = nodes[1]
     end
     local class_node = entry["class"]
-    -- P(vim.treesitter.get_node_text(class, 0))
-    -- P(class:range())
     local class_name_node = entry["class.name"]
-    -- P(vim.treesitter.get_node_text(class_name, 0))
-    -- P(class_name:range())
     local method_node = entry["method"]
-    -- P(vim.treesitter.get_node_text(method, 0))
-    -- P(method:range())
     local method_name_node = entry["method.name"]
-    -- P(vim.treesitter.get_node_text(method_name, 0))
-    -- P(method_name:range())
     local key = class_node:id()
-    -- P(key)
-    -- table.insert(match_result, entry)
-    -- local item =
-    -- table.insert(methods, vim.treesitter.get_node_text(nodes[1], 0))
-    -- match_result[key] = vim.treesitter.get_node_text(class_name, 0)
     local klass = match_result[key]
     if klass == nil then
       local start_r, start_c, end_r, end_c = class_node:range()
@@ -145,13 +104,14 @@ function Navigate:get_symbols(symbol)
     end
     local method_name = vim.treesitter.get_node_text(method_name_node, 0)
     local start_r, start_c, end_r, end_c = method_name_node:range()
-    local pos_info = {
+    local method_info = {
+      name = method_name,
       start_row = start_r,
       start_col = start_c,
       end_row = end_r,
       end_col = end_c
     }
-    klass['methods'][method_name] = pos_info
+    table.insert(klass['methods'], method_info)
   end
   -- self:describe(match_result)
   return match_result
@@ -185,19 +145,43 @@ function Navigate:get_filename()
   return fn
 end
 
+
+function Navigate:get_data_to_render(symbols, fn)
+  local sign = "├── "
+  local flat_data = {
+    buf_text={},
+    qf_text={}
+  }
+  for _, v in pairs(symbols) do
+    local class_row = string.format("%s: %d %d", v['class_name'], v.pos.start_row, v.pos.start_col)
+    local class_qf = { filename = fn, lnum = v.pos.start_row + 1, col = v.pos.start_col + 1, text = v['class_name'] }
+    table.insert(flat_data.buf_text, class_row)
+    table.insert(flat_data.qf_text, class_qf)
+    local len_methods = #v.methods
+    for i, m_data in pairs(v.methods) do
+      if i == len_methods then
+        sign = "╰── " 
+      end
+      local method_row = string.format("%s %s: %d %d", sign, m_data.name, m_data.start_row, m_data.start_col)
+      local method_qf = { filename = fn, lnum = m_data.start_row + 1, col = m_data.start_col + 1, text = m_data.name }
+      table.insert(flat_data.buf_text, method_row)
+      table.insert(flat_data.qf_text, method_qf)
+    end
+  end
+  P(flat_data)
+  return flat_data
+end
+
 ---@param symbol_type string
 function Navigate:navigate_symbols(symbol_type)
-  local fn = self:get_filename()
   local symbols = self:get_symbols(symbol_type)
   if symbols then
+    local fn = self:get_filename()
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
-    local lines = vim.tbl_map(function(item)
-      return string.format("%s: %d %d", item.text, item.range.p1, item.range.p2)
-    end, symbols)
-    local qf_l = self:get_quickfix_list(fn, symbols)
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    local data = self:get_data_to_render(symbols, fn)
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, data.buf_text)
     vim.keymap.set("n", "<C-q>", function()
-      vim.fn.setqflist({}, " ", { title = "Navigate results", items = qf_l })
+      vim.fn.setqflist({}, " ", { title = "Navigate results", items = data.qf_text })
       vim.api.nvim_win_close(win_id, true)
       vim.cmd.copen()
     end, { buffer = bufnr, desc = "Send all to quickfix" })

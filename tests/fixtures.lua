@@ -19,6 +19,9 @@ class MyClass:
         self.b = b
 
     def foo(self):
+        def my_inner_func():
+            return True
+        my_inner_func()
         return
 ]]
 
