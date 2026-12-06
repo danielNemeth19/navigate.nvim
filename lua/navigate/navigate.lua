@@ -1,5 +1,9 @@
+local ns = vim.api.nvim_create_namespace("navigate_italic")
+vim.api.nvim_set_hl(0, "NavigateItalic", { italic = true })
+
 ---@class Navigate
 ---@field opts navigate.opts
+---@field row_num integer
 local Navigate = {}
 Navigate.__index = Navigate
 
@@ -13,6 +17,7 @@ function Navigate:new(opts)
   --- TODO: let's remove keymaps out
   --- instance should know about those
   instance.opts = opts
+  instance.row_num = 0
   return instance
 end
 
@@ -38,12 +43,17 @@ function Navigate:get_coordinates()
   return x_col, y_row
 end
 
+function Navigate:reset_buffer_row_num()
+  self.row_num = 0
+end
+
 ---@param bufnr integer
 ---@param win_id integer
 function Navigate:setup_window_keymap(bufnr, win_id)
   vim.keymap.set("n", "q", function()
     if vim.api.nvim_win_is_valid(win_id) then
       vim.api.nvim_win_close(win_id, true)
+      self:reset_buffer_row_num()
     end
   end, { buf = bufnr, nowait = true, desc = "Close navigate window" })
 end
@@ -58,6 +68,9 @@ function Navigate:create_window_and_buffer(symbol)
   local title = self.opts.window_config.title[2][1] .. symbol
   local opts = vim.tbl_extend("force", self.opts.window_config, { col = col, row = row, title = title })
   local win_id = vim.api.nvim_open_win(bufnr, true, opts)
+  local normal = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false })
+  vim.api.nvim_set_hl(0, "NavigateItalic", vim.tbl_extend("force", normal, { italic = true }))
+  vim.api.nvim_set_option_value("winhighlight", "NormalFloat:NavigateItalic", { win = win_id })
   self:setup_window_keymap(bufnr, win_id)
   return bufnr, win_id
 end
@@ -145,30 +158,36 @@ function Navigate:get_filename()
   return fn
 end
 
+function Navigate:write_row_to_buffer(bufnr, text)
+  local next_row_num = self.row_num + 1
+  vim.api.nvim_buf_set_lines(bufnr, self.row_num, next_row_num, false, { text })
+  self.row_num = next_row_num
+end
 
-function Navigate:get_data_to_render(symbols, fn)
-  local sign = "├── "
+function Navigate:get_data_to_render(bufnr, symbols, fn)
+  local sign = "├── def "
   local flat_data = {
-    buf_text={},
-    qf_text={}
+    buf_text = {},
+    qf_text = {}
   }
   for _, v in pairs(symbols) do
-    local class_row = string.format("%s: %d %d", v['class_name'], v.pos.start_row, v.pos.start_col)
+    local class_row = string.format("class %s", v['class_name'])
     local class_qf = { filename = fn, lnum = v.pos.start_row + 1, col = v.pos.start_col + 1, text = v['class_name'] }
     table.insert(flat_data.buf_text, class_row)
     table.insert(flat_data.qf_text, class_qf)
+    self:write_row_to_buffer(bufnr, class_row)
     local len_methods = #v.methods
     for i, m_data in pairs(v.methods) do
       if i == len_methods then
-        sign = "╰── " 
+        sign = "╰── def "
       end
-      local method_row = string.format("%s %s: %d %d", sign, m_data.name, m_data.start_row, m_data.start_col)
+      local method_row = string.format("%s %s", sign, m_data.name)
       local method_qf = { filename = fn, lnum = m_data.start_row + 1, col = m_data.start_col + 1, text = m_data.name }
       table.insert(flat_data.buf_text, method_row)
       table.insert(flat_data.qf_text, method_qf)
+      self:write_row_to_buffer(bufnr, method_row)
     end
   end
-  P(flat_data)
   return flat_data
 end
 
@@ -178,8 +197,8 @@ function Navigate:navigate_symbols(symbol_type)
   if symbols then
     local fn = self:get_filename()
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
-    local data = self:get_data_to_render(symbols, fn)
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, data.buf_text)
+    local data = self:get_data_to_render(bufnr, symbols, fn)
+    -- vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, data.buf_text)
     vim.keymap.set("n", "<C-q>", function()
       vim.fn.setqflist({}, " ", { title = "Navigate results", items = data.qf_text })
       vim.api.nvim_win_close(win_id, true)
