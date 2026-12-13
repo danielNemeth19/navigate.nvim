@@ -88,32 +88,34 @@ function Navigate:get_symbols(symbol)
   local qs = queries[symbol]
   local query = vim.treesitter.query.parse(parser:lang(), qs)
   local match_result = {}
-  for index, match in query:iter_matches(root, 0) do
+  local class_idx = 0
+  local current_class = ""
+  for _, match in query:iter_matches(root, 0) do
     local entry = {}
-    local methods = {}
     for capture_id, nodes in pairs(match) do
       entry[query.captures[capture_id]] = nodes[1]
     end
     local class_node = entry["class"]
     local class_name_node = entry["class.name"]
-    local method_node = entry["method"]
+    local class_name = vim.treesitter.get_node_text(class_name_node, 0)
+    -- let's see what's in there
+    -- local method_node = entry["method"]
     local method_name_node = entry["method.name"]
-    local key = class_node:id()
-    local klass = match_result[key]
-    if klass == nil then
+    if class_name ~= current_class then
+      current_class = class_name
+      class_idx = class_idx + 1
       local start_r, start_c, end_r, end_c = class_node:range()
       local pos_info = {
-        start_row = start_r,
-        start_col = start_c,
-        end_row = end_r,
-        end_col = end_c
+        start_row=start_r,
+        start_col=start_c,
+        end_row=end_r,
+        end_col=end_c,
       }
-      match_result[key] = {
-        class_name = vim.treesitter.get_node_text(class_name_node, 0),
-        pos = pos_info,
+      match_result[class_idx] = {
+        class_name=class_name,
+        pos=pos_info,
         methods = {}
       }
-      klass = match_result[key]
     end
     local method_name = vim.treesitter.get_node_text(method_name_node, 0)
     local start_r, start_c, end_r, end_c = method_name_node:range()
@@ -124,7 +126,7 @@ function Navigate:get_symbols(symbol)
       end_row = end_r,
       end_col = end_c
     }
-    table.insert(klass['methods'], method_info)
+    table.insert(match_result[class_idx]['methods'], method_info)
   end
   -- self:describe(match_result)
   return match_result
@@ -158,6 +160,14 @@ function Navigate:get_filename()
   return fn
 end
 
+local function hl_row(bufnr, row, col_start, col_end, group)
+  vim.api.nvim_buf_set_extmark(bufnr, ns, row, col_start, {
+    end_row=row,
+    end_col=col_end,
+    hl_group=group,
+  })
+end
+
 function Navigate:write_row_to_buffer(bufnr, text)
   local next_row_num = self.row_num + 1
   vim.api.nvim_buf_set_lines(bufnr, self.row_num, next_row_num, false, { text })
@@ -165,19 +175,24 @@ function Navigate:write_row_to_buffer(bufnr, text)
 end
 
 function Navigate:get_data_to_render(bufnr, symbols, fn)
-  local sign = "├── def "
   local flat_data = {
     buf_text = {},
     qf_text = {}
   }
-  for _, v in pairs(symbols) do
+  for idx, v in ipairs(symbols) do
+    if idx > 1 then
+      self:write_row_to_buffer(bufnr, "")
+    end
+    local sign = "├── def "
     local class_row = string.format("class %s", v['class_name'])
     local class_qf = { filename = fn, lnum = v.pos.start_row + 1, col = v.pos.start_col + 1, text = v['class_name'] }
     table.insert(flat_data.buf_text, class_row)
     table.insert(flat_data.qf_text, class_qf)
     self:write_row_to_buffer(bufnr, class_row)
+    local row = self.row_num - 1
+    -- hl_row(bufnr, row, 0, #sign, "Comment")
     local len_methods = #v.methods
-    for i, m_data in pairs(v.methods) do
+    for i, m_data in ipairs(v.methods) do
       if i == len_methods then
         sign = "╰── def "
       end
@@ -198,7 +213,6 @@ function Navigate:navigate_symbols(symbol_type)
     local fn = self:get_filename()
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
     local data = self:get_data_to_render(bufnr, symbols, fn)
-    -- vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, data.buf_text)
     vim.keymap.set("n", "<C-q>", function()
       vim.fn.setqflist({}, " ", { title = "Navigate results", items = data.qf_text })
       vim.api.nvim_win_close(win_id, true)
