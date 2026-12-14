@@ -89,7 +89,7 @@ function Navigate:get_symbols(symbol)
   local query = vim.treesitter.query.parse(parser:lang(), qs)
   local match_result = {}
   local class_idx = 0
-  local current_class = ""
+  local current_class_id = ""
   for _, match in query:iter_matches(root, 0) do
     local entry = {}
     for capture_id, nodes in pairs(match) do
@@ -98,11 +98,12 @@ function Navigate:get_symbols(symbol)
     local class_node = entry["class"]
     local class_name_node = entry["class.name"]
     local class_name = vim.treesitter.get_node_text(class_name_node, 0)
+    local class_id = class_node:id()
     -- let's see what's in there
     -- local method_node = entry["method"]
     local method_name_node = entry["method.name"]
-    if class_name ~= current_class then
-      current_class = class_name
+    if class_id ~= current_class_id then
+      current_class_id = class_id
       class_idx = class_idx + 1
       local start_r, start_c, end_r, end_c = class_node:range()
       local pos_info = {
@@ -128,7 +129,6 @@ function Navigate:get_symbols(symbol)
     }
     table.insert(match_result[class_idx]['methods'], method_info)
   end
-  -- self:describe(match_result)
   return match_result
 end
 
@@ -189,8 +189,6 @@ function Navigate:get_data_to_render(bufnr, symbols, fn)
     table.insert(flat_data.buf_text, class_row)
     table.insert(flat_data.qf_text, class_qf)
     self:write_row_to_buffer(bufnr, class_row)
-    local row = self.row_num - 1
-    -- hl_row(bufnr, row, 0, #sign, "Comment")
     local len_methods = #v.methods
     for i, m_data in ipairs(v.methods) do
       if i == len_methods then
