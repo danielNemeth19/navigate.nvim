@@ -68,9 +68,9 @@ function Navigate:create_window_and_buffer(symbol)
   local title = self.opts.window_config.title[2][1] .. symbol
   local opts = vim.tbl_extend("force", self.opts.window_config, { col = col, row = row, title = title })
   local win_id = vim.api.nvim_open_win(bufnr, true, opts)
-  local normal = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false })
-  vim.api.nvim_set_hl(0, "NavigateItalic", vim.tbl_extend("force", normal, { italic = true }))
-  vim.api.nvim_set_option_value("winhighlight", "NormalFloat:NavigateItalic", { win = win_id })
+  -- local normal = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false })
+  -- vim.api.nvim_set_hl(0, "NavigateItalic", vim.tbl_extend("force", normal, { italic = true }))
+  -- vim.api.nvim_set_option_value("winhighlight", "NormalFloat:NavigateItalic", { win = win_id })
   self:setup_window_keymap(bufnr, win_id)
   return bufnr, win_id
 end
@@ -189,6 +189,9 @@ function Navigate:get_data_to_render(bufnr, symbols, fn)
     table.insert(flat_data.buf_text, class_row)
     table.insert(flat_data.qf_text, class_qf)
     self:write_row_to_buffer(bufnr, class_row)
+    local row = self.row_num - 1
+    hl_row(bufnr, row, 0, #"class", "@keyword.type")
+    hl_row(bufnr, row, #"class " , #class_row, "@type")
     local len_methods = #v.methods
     for i, m_data in ipairs(v.methods) do
       if i == len_methods then
@@ -199,6 +202,9 @@ function Navigate:get_data_to_render(bufnr, symbols, fn)
       table.insert(flat_data.buf_text, method_row)
       table.insert(flat_data.qf_text, method_qf)
       self:write_row_to_buffer(bufnr, method_row)
+      -- local row = self.row_num - 1
+      -- incorrect as `def` does not start at the beginning of the row..
+      -- hl_row(bufnr, row, 0, #"def", "@keyword.function")
     end
   end
   return flat_data
