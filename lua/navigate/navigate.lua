@@ -1,5 +1,5 @@
 local ns = vim.api.nvim_create_namespace("navigate_italic")
-vim.api.nvim_set_hl(0, "NavigateItalic", { italic = true })
+-- vim.api.nvim_set_hl(0, "NavigateItalic", { italic = true })
 
 ---@class Navigate
 ---@field opts navigate.opts
@@ -175,6 +175,7 @@ function Navigate:write_row_to_buffer(bufnr, text)
 end
 
 function Navigate:get_data_to_render(bufnr, symbols, fn)
+  local method_kw = "def"
   local flat_data = {
     buf_text = {},
     qf_text = {}
@@ -183,7 +184,7 @@ function Navigate:get_data_to_render(bufnr, symbols, fn)
     if idx > 1 then
       self:write_row_to_buffer(bufnr, "")
     end
-    local sign = "├── def "
+    local sign = "├──"
     local class_row = string.format("class %s", v['class_name'])
     local class_qf = { filename = fn, lnum = v.pos.start_row + 1, col = v.pos.start_col + 1, text = v['class_name'] }
     table.insert(flat_data.buf_text, class_row)
@@ -195,16 +196,17 @@ function Navigate:get_data_to_render(bufnr, symbols, fn)
     local len_methods = #v.methods
     for i, m_data in ipairs(v.methods) do
       if i == len_methods then
-        sign = "╰── def "
+        sign = "╰──"
       end
-      local method_row = string.format("%s %s", sign, m_data.name)
+      local method_row = string.format("%s %s %s", sign, method_kw, m_data.name)
       local method_qf = { filename = fn, lnum = m_data.start_row + 1, col = m_data.start_col + 1, text = m_data.name }
       table.insert(flat_data.buf_text, method_row)
       table.insert(flat_data.qf_text, method_qf)
       self:write_row_to_buffer(bufnr, method_row)
-      -- local row = self.row_num - 1
-      -- incorrect as `def` does not start at the beginning of the row..
-      -- hl_row(bufnr, row, 0, #"def", "@keyword.function")
+      local row = self.row_num - 1
+      hl_row(bufnr, row, 0, #sign, "@punctuation.delimiter")
+      hl_row(bufnr, row, #sign + 1, #sign + 1 + #method_kw, "@keyword.function")
+      hl_row(bufnr, row, #sign + 1 + #method_kw + 1, #method_row, "@function.method")
     end
   end
   return flat_data
