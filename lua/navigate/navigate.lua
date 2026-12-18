@@ -1,9 +1,8 @@
-local ns = vim.api.nvim_create_namespace("navigate_italic")
--- vim.api.nvim_set_hl(0, "NavigateItalic", { italic = true })
+local renderer = require("navigate.renderer")
 
 ---@class Navigate
 ---@field opts navigate.opts
----@field row_num integer
+---@field renderer Renderer
 local Navigate = {}
 Navigate.__index = Navigate
 
@@ -17,7 +16,7 @@ function Navigate:new(opts)
   --- TODO: let's remove keymaps out
   --- instance should know about those
   instance.opts = opts
-  instance.row_num = 0
+  instance.renderer = renderer:new()
   return instance
 end
 
@@ -68,9 +67,6 @@ function Navigate:create_window_and_buffer(symbol)
   local title = self.opts.window_config.title[2][1] .. symbol
   local opts = vim.tbl_extend("force", self.opts.window_config, { col = col, row = row, title = title })
   local win_id = vim.api.nvim_open_win(bufnr, true, opts)
-  -- local normal = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false })
-  -- vim.api.nvim_set_hl(0, "NavigateItalic", vim.tbl_extend("force", normal, { italic = true }))
-  -- vim.api.nvim_set_option_value("winhighlight", "NormalFloat:NavigateItalic", { win = win_id })
   self:setup_window_keymap(bufnr, win_id)
   return bufnr, win_id
 end
@@ -160,39 +156,19 @@ function Navigate:get_filename()
   return fn
 end
 
-local function hl_row(bufnr, row, col_start, col_end, group)
-  vim.api.nvim_buf_set_extmark(bufnr, ns, row, col_start, {
-    end_row=row,
-    end_col=col_end,
-    hl_group=group,
-  })
-end
-
-function Navigate:write_row_to_buffer(bufnr, text)
-  local next_row_num = self.row_num + 1
-  vim.api.nvim_buf_set_lines(bufnr, self.row_num, next_row_num, false, { text })
-  self.row_num = next_row_num
-end
-
-function Navigate:get_data_to_render(bufnr, symbols, fn)
+function Navigate:render_and_collect(bufnr, symbols, fn)
   local method_kw = "def"
-  local flat_data = {
-    buf_text = {},
-    qf_text = {}
-  }
+  local qf_text = {}
   for idx, v in ipairs(symbols) do
     if idx > 1 then
-      self:write_row_to_buffer(bufnr, "")
+      self.renderer:write_row_to_buffer(bufnr, "")
     end
     local sign = "├──"
     local class_row = string.format("class %s", v['class_name'])
     local class_qf = { filename = fn, lnum = v.pos.start_row + 1, col = v.pos.start_col + 1, text = v['class_name'] }
-    table.insert(flat_data.buf_text, class_row)
-    table.insert(flat_data.qf_text, class_qf)
-    self:write_row_to_buffer(bufnr, class_row)
-    local row = self.row_num - 1
-    hl_row(bufnr, row, 0, #"class", "@keyword.type")
-    hl_row(bufnr, row, #"class " , #class_row, "@type")
+    table.insert(qf_text, class_qf)
+    self.renderer:write_row_to_buffer(bufnr, class_row)
+    self.renderer:highlight_class_row(bufnr, #class_row)
     local len_methods = #v.methods
     for i, m_data in ipairs(v.methods) do
       if i == len_methods then
@@ -200,16 +176,12 @@ function Navigate:get_data_to_render(bufnr, symbols, fn)
       end
       local method_row = string.format("%s %s %s", sign, method_kw, m_data.name)
       local method_qf = { filename = fn, lnum = m_data.start_row + 1, col = m_data.start_col + 1, text = m_data.name }
-      table.insert(flat_data.buf_text, method_row)
-      table.insert(flat_data.qf_text, method_qf)
-      self:write_row_to_buffer(bufnr, method_row)
-      local row = self.row_num - 1
-      hl_row(bufnr, row, 0, #sign, "@punctuation.delimiter")
-      hl_row(bufnr, row, #sign + 1, #sign + 1 + #method_kw, "@keyword.function")
-      hl_row(bufnr, row, #sign + 1 + #method_kw + 1, #method_row, "@function.method")
+      table.insert(qf_text, method_qf)
+      self.renderer:write_row_to_buffer(bufnr, method_row)
+      self.renderer:highlight_method_row(bufnr, sign, method_kw, #method_row)
     end
   end
-  return flat_data
+  return qf_text
 end
 
 ---@param symbol_type string
@@ -218,9 +190,9 @@ function Navigate:navigate_symbols(symbol_type)
   if symbols then
     local fn = self:get_filename()
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
-    local data = self:get_data_to_render(bufnr, symbols, fn)
+    local qf_text = self:render_and_collect(bufnr, symbols, fn)
     vim.keymap.set("n", "<C-q>", function()
-      vim.fn.setqflist({}, " ", { title = "Navigate results", items = data.qf_text })
+      vim.fn.setqflist({}, " ", { title = "Navigate results", items = qf_text })
       vim.api.nvim_win_close(win_id, true)
       vim.cmd.copen()
     end, { buffer = bufnr, desc = "Send all to quickfix" })
