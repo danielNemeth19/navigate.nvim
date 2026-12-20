@@ -157,30 +157,19 @@ function Navigate:get_filename()
 end
 
 function Navigate:render_and_collect(bufnr, symbols, fn)
-  local method_kw = "def"
   local qf_text = {}
   for idx, v in ipairs(symbols) do
-    if idx > 1 then
-      self.renderer:write_row_to_buffer(bufnr, "")
-    end
-    local sign = "├──"
-    local class_row = string.format("class %s", v['class_name'])
+    self.renderer:render_class(bufnr, idx, v)
     local class_qf = { filename = fn, lnum = v.pos.start_row + 1, col = v.pos.start_col + 1, text = v['class_name'] }
     table.insert(qf_text, class_qf)
-    self.renderer:write_row_to_buffer(bufnr, class_row)
-    self.renderer:highlight_class_row(bufnr, #class_row)
     local len_methods = #v.methods
     for i, m_data in ipairs(v.methods) do
-      if i == len_methods then
-        sign = "╰──"
-      end
-      local method_row = string.format("%s %s %s", sign, method_kw, m_data.name)
+      self.renderer:render_method(bufnr, i, len_methods, m_data)
       local method_qf = { filename = fn, lnum = m_data.start_row + 1, col = m_data.start_col + 1, text = m_data.name }
       table.insert(qf_text, method_qf)
-      self.renderer:write_row_to_buffer(bufnr, method_row)
-      self.renderer:highlight_method_row(bufnr, sign, method_kw, #method_row)
     end
   end
+  self.renderer:reset()
   return qf_text
 end
 
