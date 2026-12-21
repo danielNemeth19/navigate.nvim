@@ -20,12 +20,6 @@ function Navigate:new(opts)
   return instance
 end
 
----@class navigate.Captures
----@field capture_name string
----@field type string
----@field range table
----@field text string
-
 local queries = {
   class = "(class_definition name: (identifier) @class.name)",
   class_match =
@@ -116,6 +110,7 @@ function Navigate:get_symbols(symbol)
     end
     local method_name = vim.treesitter.get_node_text(method_name_node, 0)
     local start_r, start_c, end_r, end_c = method_name_node:range()
+    P(start_r)
     local method_info = {
       name = method_name,
       start_row = start_r,

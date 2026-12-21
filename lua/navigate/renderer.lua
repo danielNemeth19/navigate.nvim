@@ -64,9 +64,9 @@ function Renderer:render_class(bufnr, i, data)
   self:set_next_row()
 end
 
-function Renderer:render_method(bufnr, i, len_methods, m_data)
+function Renderer:render_method(bufnr, i, len_methods, data)
   local sign = self:_resolve_sign(i, len_methods)
-  local method_row = string.format("%s %s %s", sign, self.method_kw, m_data.name)
+  local method_row = string.format("%s %s %s (%s %s)", sign, self.method_kw, data.name)
   vim.api.nvim_buf_set_lines(bufnr, self.row_num, self.row_num + 1, false, { method_row })
   self:highlight_method_row(bufnr, sign, #method_row)
   self:set_next_row()
