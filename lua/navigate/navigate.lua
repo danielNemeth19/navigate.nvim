@@ -36,21 +36,17 @@ function Navigate:get_coordinates()
   return x_col, y_row
 end
 
-function Navigate:reset_buffer_row_num()
-  self.row_num = 0
-end
-
 ---@param bufnr integer
 ---@param win_id integer
 function Navigate:setup_window_keymap(bufnr, win_id)
   vim.keymap.set("n", "q", function()
     if vim.api.nvim_win_is_valid(win_id) then
       vim.api.nvim_win_close(win_id, true)
-      self:reset_buffer_row_num()
     end
   end, { buf = bufnr, nowait = true, desc = "Close navigate window" })
 end
 
+---@param symbol string
 ---@return integer
 ---@return integer
 function Navigate:create_window_and_buffer(symbol)
@@ -66,7 +62,7 @@ function Navigate:create_window_and_buffer(symbol)
 end
 
 ---@param symbol string
--- ---@return navigate.Captures[]|nil
+---@return navigate.ClassCapture[]|nil
 function Navigate:get_symbols(symbol)
   local parser = vim.treesitter.get_parser(0, nil, { error = false })
   if not parser then
@@ -96,21 +92,17 @@ function Navigate:get_symbols(symbol)
       current_class_id = class_id
       class_idx = class_idx + 1
       local start_r, start_c, end_r, end_c = class_node:range()
-      local pos_info = {
-        start_row=start_r,
-        start_col=start_c,
-        end_row=end_r,
-        end_col=end_c,
-      }
       match_result[class_idx] = {
-        class_name=class_name,
-        pos=pos_info,
+        name = class_name,
+        start_row = start_r,
+        start_col = start_c,
+        end_row = end_r,
+        end_col = end_c,
         methods = {}
       }
     end
     local method_name = vim.treesitter.get_node_text(method_name_node, 0)
     local start_r, start_c, end_r, end_c = method_name_node:range()
-    P(start_r)
     local method_info = {
       name = method_name,
       start_row = start_r,
@@ -151,21 +143,38 @@ function Navigate:get_filename()
   return fn
 end
 
+
+---@param fn string
+---@param capture navigate.ClassCapture|navigate.MethodCapture
+---@return vim.quickfix.entry
+function Navigate:to_qf(fn, capture)
+  local qf_item = {
+    filename = fn,
+    lnum = capture.start_row + 1,
+    col = capture.start_col + 1,
+    text = capture.name
+  }
+  return qf_item
+end
+
+---@param bufnr integer
+---@param symbols navigate.ClassCapture[]
+---@return vim.quickfix.entry[]
 function Navigate:render_and_collect(bufnr, symbols, fn)
-  local qf_text = {}
-  for idx, v in ipairs(symbols) do
-    self.renderer:render_class(bufnr, idx, v)
-    local class_qf = { filename = fn, lnum = v.pos.start_row + 1, col = v.pos.start_col + 1, text = v['class_name'] }
-    table.insert(qf_text, class_qf)
-    local len_methods = #v.methods
-    for i, m_data in ipairs(v.methods) do
-      self.renderer:render_method(bufnr, i, len_methods, m_data)
-      local method_qf = { filename = fn, lnum = m_data.start_row + 1, col = m_data.start_col + 1, text = m_data.name }
-      table.insert(qf_text, method_qf)
+  local qf_table = {}
+  for class_idx, class_capture in ipairs(symbols) do
+    self.renderer:render_class(bufnr, class_idx, class_capture)
+    local qf_item = self:to_qf(fn, class_capture)
+    table.insert(qf_table, qf_item)
+    local len_methods = #class_capture.methods
+    for method_idx, method_capture in ipairs(class_capture.methods) do
+      self.renderer:render_method(bufnr, method_idx, len_methods, method_capture)
+      qf_item = self:to_qf(fn, method_capture)
+      table.insert(qf_table, qf_item)
     end
   end
   self.renderer:reset()
-  return qf_text
+  return qf_table
 end
 
 ---@param symbol_type string

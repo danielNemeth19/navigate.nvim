@@ -1,23 +1,13 @@
----@class navigate.Captures
----@field capture_name string
----@field type string
----@field range table
----@field text string
-
----@class navigate.class_position
+---Tree-sitter range: 0-indexed, end column is exclusive
+---@class navigate.Range
 ---@field start_row integer
 ---@field start_col integer
 ---@field end_row integer
 ---@field end_col integer
 
----@class navigate.method
+---@class navigate.MethodCapture: navigate.Range
 ---@field name string
----@field start_row integer
----@field start_col integer
----@field end_row integer
----@field end_col integer
 
----@class navigate.class
----@field class_name string
----@field pos navigate.class_position
----@field methods navigate.method[]
+---@class navigate.ClassCapture: navigate.Range
+---@field name string
+---@field methods navigate.MethodCapture[]
