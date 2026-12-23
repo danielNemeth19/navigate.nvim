@@ -20,14 +20,8 @@ function Navigate:new(opts)
   return instance
 end
 
-local queries = {
-  class = "(class_definition name: (identifier) @class.name)",
-  class_match =
-  "(class_definition name: (identifier) @class.name body: (block [ (function_definition name: (identifier) @method.name) @method (decorated_definition definition: (function_definition name: (identifier) @method.name) @method) ])) @class",
-  func = "(function_definition name: (identifier) @function.name)",
-  method = "(class_definition body: (block (function_definition name: (identifier) @method.name)))"
-}
-
+---@return integer x_col 
+---@return integer y_row
 function Navigate:get_coordinates()
   local center_c = vim.o.columns / 2
   local center_r = vim.o.lines / 2
@@ -71,8 +65,7 @@ function Navigate:get_symbols(symbol)
   end
   local tree = parser:parse()[1]
   local root = tree:root()
-  local qs = queries[symbol]
-  local query = vim.treesitter.query.parse(parser:lang(), qs)
+  local query = vim.treesitter.query.get('python', "class-tree")
   local match_result = {}
   local class_idx = 0
   local current_class_id = ""
@@ -94,6 +87,7 @@ function Navigate:get_symbols(symbol)
       local start_r, start_c, end_r, end_c = class_node:range()
       match_result[class_idx] = {
         name = class_name,
+        kind = "class",
         start_row = start_r,
         start_col = start_c,
         end_row = end_r,
@@ -105,6 +99,7 @@ function Navigate:get_symbols(symbol)
     local start_r, start_c, end_r, end_c = method_name_node:range()
     local method_info = {
       name = method_name,
+      kind = "method",
       start_row = start_r,
       start_col = start_c,
       end_row = end_r,
@@ -152,7 +147,7 @@ function Navigate:to_qf(fn, capture)
     filename = fn,
     lnum = capture.start_row + 1,
     col = capture.start_col + 1,
-    text = capture.name
+    text = ("[%s] %s"):format(capture.kind, capture.name)
   }
   return qf_item
 end

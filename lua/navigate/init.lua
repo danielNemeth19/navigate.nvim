@@ -2,7 +2,7 @@ local M = {}
 local default_opts = require("navigate.config")
 local navigate = require("navigate.navigate")
 
-
+---@param opts navigate.opts
 function M.setup(opts)
   local options = vim.tbl_deep_extend("force", {}, default_opts, opts or {})
   vim.api.nvim_create_autocmd("FileType", {

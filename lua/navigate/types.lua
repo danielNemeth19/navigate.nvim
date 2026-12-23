@@ -7,7 +7,9 @@
 
 ---@class navigate.MethodCapture: navigate.Range
 ---@field name string
+---@field kind string
 
 ---@class navigate.ClassCapture: navigate.Range
 ---@field name string
+---@field kind string
 ---@field methods navigate.MethodCapture[]
