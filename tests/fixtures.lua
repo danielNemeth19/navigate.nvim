@@ -12,34 +12,34 @@ class MyTypedDict(TypedDict):
     field_2: int
     field_3: bool
 
-class MyClass0:
+class MyClass_1:
     def __init__(self, a, b):
         self.a = a
         self.b = b
 
-    def foo0(self):
+    def foo_1(self):
         def my_inner_func():
             return True
         my_inner_func()
         return
 
-class MyClass1:
+class MyClass_2:
     def __init__(self, a, b):
         self.a = a
         self.b = b
 
-    def foo1(self):
+    def foo_2(self):
         def my_inner_func():
             return True
         my_inner_func()
         return
 
-class MyClass2:
+class MyClass_3:
     def __init__(self, a, b):
         self.a = a
         self.b = b
 
-    def foo2(self):
+    def foo_3(self):
         def my_inner_func():
             return True
         my_inner_func()

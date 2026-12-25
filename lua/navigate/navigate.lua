@@ -55,9 +55,8 @@ function Navigate:create_window_and_buffer(symbol)
   return bufnr, win_id
 end
 
----@param symbol string
 ---@return navigate.ClassCapture[]|nil
-function Navigate:get_symbols(symbol)
+function Navigate:get_symbols()
   local parser = vim.treesitter.get_parser(0, nil, { error = false })
   if not parser then
     print('no parser created')
@@ -174,7 +173,7 @@ end
 
 ---@param symbol_type string
 function Navigate:navigate_symbols(symbol_type)
-  local symbols = self:get_symbols(symbol_type)
+  local symbols = self:get_symbols()
   if symbols then
     local fn = self:get_filename()
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
