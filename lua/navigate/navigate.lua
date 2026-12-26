@@ -121,15 +121,6 @@ function Navigate:describe(t, indent)
   end
 end
 
----@param fn string
----@param objects navigate.Captures[]
-function Navigate:get_quickfix_list(fn, objects)
-  local qf_l = vim.tbl_map(function(item)
-    return { filename = fn, lnum = item.range.p1 + 1, col = item.range.p2 + 1, text = item.text }
-  end, objects)
-  return qf_l
-end
-
 ---@return string # buffer name
 function Navigate:get_filename()
   local current_bufrn = vim.api.nvim_get_current_buf()

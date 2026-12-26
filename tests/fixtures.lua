@@ -58,7 +58,7 @@ class MyClass_3:
 --- @param filetype string
 --- @return integer bufnr
 --- @return integer win_id
-function M._setup(input, filetype, name)
+function M._setup(input, filetype, opts)
   local bufnr = vim.api.nvim_create_buf(false, true)
   local win_id = vim.api.nvim_open_win(bufnr, true, {
     relative = "editor",
@@ -68,6 +68,9 @@ function M._setup(input, filetype, name)
     col = 0
   })
   vim.api.nvim_set_option_value("filetype", filetype, { buf = bufnr })
+  if opts.name ~= nil then
+    vim.api.nvim_buf_set_name(bufnr, opts.name)
+  end
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, vim.split(input, '\n'))
   return bufnr, win_id
 end
@@ -79,7 +82,7 @@ function M.setup_opened_buffer(opts)
   if opts.invalid then
     code, filetype = "", "unsupportedft"
   end
-  return M._setup(code, filetype, name)
+  return M._setup(code, filetype, opts)
 end
 
 ---@param bufnr integer
