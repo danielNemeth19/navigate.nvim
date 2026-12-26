@@ -4,7 +4,7 @@
 ---@field height integer
 ---@field style string
 ---@field border string|table
----@field title string|table
+---@field title table
 ---@field title_pos "left"|"right"|"center"
 ---@field close_window string
 

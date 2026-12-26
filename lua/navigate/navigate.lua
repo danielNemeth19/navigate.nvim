@@ -48,7 +48,8 @@ function Navigate:create_window_and_buffer(symbol)
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.bo[bufnr].bufhidden = "wipe"
 
-  local title = self.opts.window_config.title[2][1] .. symbol
+  local left, label, right = unpack(self.opts.window_config.title)
+  local title = { left, { label[1] .. symbol .. " ", label[2] }, right }
   local opts = vim.tbl_extend("force", self.opts.window_config, { col = col, row = row, title = title })
   local win_id = vim.api.nvim_open_win(bufnr, true, opts)
   self:setup_window_keymap(bufnr, win_id)
