@@ -3,6 +3,7 @@ local renderer = require("navigate.renderer")
 ---@class Navigate
 ---@field opts navigate.opts
 ---@field renderer Renderer
+---@field cache table
 local Navigate = {}
 Navigate.__index = Navigate
 
@@ -17,6 +18,7 @@ function Navigate:new(opts)
   --- instance should know about those
   instance.opts = opts
   instance.renderer = renderer:new()
+  instance.cache = {}
   return instance
 end
 
@@ -38,6 +40,13 @@ function Navigate:setup_window_keymap(bufnr, win_id)
       vim.api.nvim_win_close(win_id, true)
     end
   end, { buf = bufnr, nowait = true, desc = "Close navigate window" })
+
+  vim.keymap.set("n", "<CR>", function()
+    local row, _ = unpack(vim.api.nvim_win_get_cursor(win_id))
+    local target = self.cache[row]
+    vim.api.nvim_win_set_cursor(target.win_id, { target.start_row, target.start_col })
+    vim.api.nvim_win_close(win_id, true)
+  end, { buf = bufnr, nowait = true, desc = "Testing window keymap" })
 end
 
 ---@param symbol string
@@ -143,18 +152,33 @@ function Navigate:to_qf(fn, capture)
   return qf_item
 end
 
+function Navigate:store_in_cache(main_win_id, row, start_row, start_col)
+  local buf_lnum = row + 1
+  local lnum = start_row + 1
+  self.cache[buf_lnum] = {
+    win_id = main_win_id,
+    start_row = lnum,
+    start_col = start_col
+  }
+end
+
+---@param main_win_id integer
 ---@param bufnr integer
 ---@param symbols navigate.ClassCapture[]
 ---@return vim.quickfix.entry[]
-function Navigate:render_and_collect(bufnr, symbols, fn)
+function Navigate:render_and_collect(main_win_id, bufnr, symbols, fn)
   local qf_table = {}
   for class_idx, class_capture in ipairs(symbols) do
-    self.renderer:render_class(bufnr, class_idx, class_capture)
+    local row = self.renderer:render_class(bufnr, class_idx, class_capture)
+    self:store_in_cache(main_win_id, row, class_capture.start_row, class_capture.start_col)
+    self.renderer:set_next_row()
     local qf_item = self:to_qf(fn, class_capture)
     table.insert(qf_table, qf_item)
     local len_methods = #class_capture.methods
     for method_idx, method_capture in ipairs(class_capture.methods) do
-      self.renderer:render_method(bufnr, method_idx, len_methods, method_capture)
+      row = self.renderer:render_method(bufnr, method_idx, len_methods, method_capture)
+      self:store_in_cache(main_win_id, row, method_capture.start_row, method_capture.start_col)
+      self.renderer:set_next_row()
       qf_item = self:to_qf(fn, method_capture)
       table.insert(qf_table, qf_item)
     end
@@ -165,11 +189,12 @@ end
 
 ---@param symbol_type string
 function Navigate:navigate_symbols(symbol_type)
+  local main_win_id = vim.api.nvim_get_current_win()
   local symbols = self:get_symbols()
   if symbols then
     local fn = self:get_filename()
     local bufnr, win_id = self:create_window_and_buffer(symbol_type)
-    local qf_text = self:render_and_collect(bufnr, symbols, fn)
+    local qf_text = self:render_and_collect(main_win_id, bufnr, symbols, fn)
     vim.keymap.set("n", "<C-q>", function()
       vim.fn.setqflist({}, " ", { title = "Navigate results", items = qf_text })
       vim.api.nvim_win_close(win_id, true)

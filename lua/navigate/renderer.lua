@@ -57,6 +57,7 @@ end
 ---@param bufnr integer
 ---@param i integer
 ---@param capture navigate.ClassCapture
+---@return integer
 function Renderer:render_class(bufnr, i, capture)
   if i > 1 then
     vim.api.nvim_buf_set_lines(bufnr, self.row_num, self.row_num + 1, false, { "" })
@@ -65,15 +66,20 @@ function Renderer:render_class(bufnr, i, capture)
   local class_row = string.format("%s %s", self.class_kw, capture.name)
   vim.api.nvim_buf_set_lines(bufnr, self.row_num, self.row_num + 1, false, { class_row })
   self:highlight_class_row(bufnr, #class_row)
-  self:set_next_row()
+  return self.row_num
 end
 
-function Renderer:render_method(bufnr, i, len_methods, data)
+---@param bufnr integer
+---@param i integer
+---@param len_methods integer
+---@param capture navigate.MethodCapture
+---@return integer
+function Renderer:render_method(bufnr, i, len_methods, capture)
   local sign = self:_resolve_sign(i, len_methods)
-  local method_row = string.format("%s %s %s", sign, self.method_kw, data.name)
+  local method_row = string.format("%s %s %s (%s %s)", sign, self.method_kw, capture.name, capture.start_row, capture.start_col)
   vim.api.nvim_buf_set_lines(bufnr, self.row_num, self.row_num + 1, false, { method_row })
   self:highlight_method_row(bufnr, sign, #method_row)
-  self:set_next_row()
+  return self.row_num
 end
 
 return Renderer
