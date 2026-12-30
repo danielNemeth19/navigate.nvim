@@ -3,7 +3,7 @@ local renderer = require("navigate.renderer")
 ---@class Navigate
 ---@field opts navigate.opts
 ---@field renderer Renderer
----@field cache table
+---@field cache navigate.WindowCursor[]
 local Navigate = {}
 Navigate.__index = Navigate
 
@@ -44,9 +44,9 @@ function Navigate:setup_window_keymap(bufnr, win_id)
   vim.keymap.set("n", "<CR>", function()
     local row, _ = unpack(vim.api.nvim_win_get_cursor(win_id))
     local target = self.cache[row]
-    vim.api.nvim_win_set_cursor(target.win_id, { target.start_row, target.start_col })
+    vim.api.nvim_win_set_cursor(target.win_id, { target.row, target.col })
     vim.api.nvim_win_close(win_id, true)
-  end, { buf = bufnr, nowait = true, desc = "Testing window keymap" })
+  end, { buf = bufnr, nowait = true, desc = "Navigate to object" })
 end
 
 ---@param symbol string
@@ -157,8 +157,8 @@ function Navigate:store_in_cache(main_win_id, row, start_row, start_col)
   local lnum = start_row + 1
   self.cache[buf_lnum] = {
     win_id = main_win_id,
-    start_row = lnum,
-    start_col = start_col
+    row = lnum,
+    col = start_col
   }
 end
 

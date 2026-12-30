@@ -1,4 +1,4 @@
----Tree-sitter range: 0-indexed, end column is exclusive
+---Tree-sitter range: 0-indexed (both col and row), end column is exclusive
 ---@class navigate.Range
 ---@field start_row integer
 ---@field start_col integer
@@ -13,3 +13,9 @@
 ---@field name string
 ---@field kind string
 ---@field methods navigate.MethodCapture[]
+
+---A window's cursor position: 1-indexed row, 0-indexed byte column
+---@class navigate.WindowCursor
+---@field win_id integer
+---@field row integer
+---@field col integer
