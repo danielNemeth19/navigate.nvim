@@ -14,8 +14,11 @@
 ---@field kind string
 ---@field methods navigate.MethodCapture[]
 
----A window's cursor position: 1-indexed row, 0-indexed byte column
----@class navigate.WindowCursor
----@field win_id integer
+---A cursor position: 1-indexed row, 0-indexed byte column
+---@class navigate.CursorPosition
 ---@field row integer
 ---@field col integer
+
+---A window's cursor position: 1-indexed row, 0-indexed byte column
+---@class navigate.WindowCursor: navigate.CursorPosition
+---@field win_id integer

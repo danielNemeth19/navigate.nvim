@@ -34,23 +34,40 @@ function Renderer:set_next_row()
   self.row_num = self.row_num + 1
 end
 
-local function hl_row(bufnr, row, col_start, col_end, group)
-  vim.api.nvim_buf_set_extmark(bufnr, ns, row, col_start, {
-    end_row = row,
+---@param capture navigate.ClassCapture|navigate.MethodCapture
+---@return string
+function Renderer:treesitter_range_to_cursor_position(capture)
+  ---@type navigate.CursorPosition
+  local pos = {
+    row = capture.start_row + 1,
+    col = capture.start_col
+  }
+  local pos_string = string.format("(%s %s)", pos.row, pos.col)
+  return pos_string
+end
+
+function Renderer:hl_row(bufnr, col_start, col_end, group)
+  vim.api.nvim_buf_set_extmark(bufnr, ns, self.row_num, col_start, {
+    end_row = self.row_num,
     end_col = col_end,
     hl_group = group,
   })
 end
 
-function Renderer:highlight_class_row(bufnr, len_of_row)
-  hl_row(bufnr, self.row_num, 0, #self.class_kw, "@keyword.type")
-  hl_row(bufnr, self.row_num, #self.class_kw, len_of_row, "@type")
+function Renderer:highlight_class_row(bufnr, len_of_row, len_pos_string)
+  self:hl_row(bufnr, 0, #self.class_kw, "@keyword.type")
+  self:hl_row(bufnr, #self.class_kw, len_of_row - len_pos_string - 1, "@type")
+  self:hl_row(bufnr, len_of_row - len_pos_string, len_of_row, "@comment")
 end
 
-function Renderer:highlight_method_row(bufnr, sign, len_of_row)
-  hl_row(bufnr, self.row_num, 0, #sign, "@punctuation.delimiter")
-  hl_row(bufnr, self.row_num, #sign + 1, #sign + 1 + #self.method_kw, "@keyword.function")
-  hl_row(bufnr, self.row_num, #sign + 1 + #self.method_kw + 1, len_of_row, "@function.method")
+function Renderer:highlight_method_row(bufnr, sign, len_of_row, len_of_pos_string)
+  self:hl_row(bufnr, 0, #sign, "@punctuation.delimiter")
+  local to_method_kw_pos = #sign + 1 + #self.method_kw
+  self:hl_row(bufnr, #sign + 1, to_method_kw_pos, "@keyword.function")
+  local method_name_from = to_method_kw_pos + 1
+  local pos_string_from = len_of_row - len_of_pos_string
+  self:hl_row(bufnr, method_name_from, pos_string_from - 1, "@function.method")
+  self:hl_row(bufnr, pos_string_from, len_of_row,  "@comment")
 end
 
 
@@ -63,9 +80,10 @@ function Renderer:render_class(bufnr, i, capture)
     vim.api.nvim_buf_set_lines(bufnr, self.row_num, self.row_num + 1, false, { "" })
     self:set_next_row()
   end
-  local class_row = string.format("%s %s", self.class_kw, capture.name)
+  local pos_string = self:treesitter_range_to_cursor_position(capture)
+  local class_row = string.format("%s %s %s", self.class_kw, capture.name, pos_string)
   vim.api.nvim_buf_set_lines(bufnr, self.row_num, self.row_num + 1, false, { class_row })
-  self:highlight_class_row(bufnr, #class_row)
+  self:highlight_class_row(bufnr, #class_row, #pos_string)
   return self.row_num
 end
 
@@ -76,9 +94,10 @@ end
 ---@return integer
 function Renderer:render_method(bufnr, i, len_methods, capture)
   local sign = self:_resolve_sign(i, len_methods)
-  local method_row = string.format("%s %s %s (%s %s)", sign, self.method_kw, capture.name, capture.start_row, capture.start_col)
+  local pos_string = self:treesitter_range_to_cursor_position(capture)
+  local method_row = string.format("%s %s %s %s", sign, self.method_kw, capture.name, pos_string)
   vim.api.nvim_buf_set_lines(bufnr, self.row_num, self.row_num + 1, false, { method_row })
-  self:highlight_method_row(bufnr, sign, #method_row)
+  self:highlight_method_row(bufnr, sign, #method_row, #pos_string)
   return self.row_num
 end
 

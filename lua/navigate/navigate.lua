@@ -153,7 +153,9 @@ function Navigate:to_qf(fn, capture)
 end
 
 function Navigate:store_in_cache(main_win_id, row, start_row, start_col)
+  -- row here is 0 based - we need the line number of the buffer as key which is 1-based
   local buf_lnum = row + 1
+  --- start_row is treesitter range (0-based), we need CursorPosition (1-based)
   local lnum = start_row + 1
   self.cache[buf_lnum] = {
     win_id = main_win_id,

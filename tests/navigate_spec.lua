@@ -7,12 +7,14 @@ describe("Navigate class", function()
   local navigator = Navigate:new(default_opts)
 
   ---@param opts table|nil
+  ---@return integer
+  ---@return integer
   ---@return navigate.ClassCapture[]
   local function setup_fixture(opts)
-    fixtures.setup_opened_buffer(opts)
+    local bufnr, win_id = fixtures.setup_opened_buffer(opts)
     local symbols = navigator:get_symbols()
     assert(symbols)
-    return symbols
+    return bufnr, win_id, symbols
   end
 
   ---@param capture navigate.ClassCapture|navigate.MethodCapture
@@ -38,7 +40,7 @@ describe("Navigate class", function()
     assert.equals(5, y)
   end)
   it("get_symbols finds all names", function()
-    local symbols = setup_fixture()
+    local _, _, symbols = setup_fixture()
     assert.equals(3, #symbols)
 
     for idx, class_capture in ipairs(symbols) do
@@ -53,7 +55,7 @@ describe("Navigate class", function()
     end
   end)
   it("get_symbols labels all captures' kind correctly", function()
-    local symbols = setup_fixture()
+    local _, _, symbols = setup_fixture()
     for _, class_capture in ipairs(symbols) do
       assert.equals("class", class_capture.kind)
       for _, method_capture in ipairs(class_capture.methods) do
@@ -62,7 +64,7 @@ describe("Navigate class", function()
     end
   end)
   it("get_symbols has correct ranges for classes", function()
-    local symbols = setup_fixture()
+    local _, _, symbols = setup_fixture()
     local class_1 = symbols[1]
     assert_range(class_1, 9, 0, 18, 14)
     local class_2 = symbols[2]
@@ -71,7 +73,7 @@ describe("Navigate class", function()
     assert_range(class_3, 31, 0, 40, 14)
   end)
   it("get_symbols has correct ranges for methods", function()
-    local symbols = setup_fixture()
+    local _, _, symbols = setup_fixture()
     local class_1 = symbols[1]
     assert_range(class_1.methods[1], 10, 8, 10, 16)
     assert_range(class_1.methods[2], 14, 8, 14, 13)
@@ -97,20 +99,19 @@ describe("Navigate class", function()
   end)
   it("render_and_collect stores coordinates for captures", function()
     local bufnr = vim.api.nvim_create_buf(false, true)
-    local symbols = setup_fixture()
-    navigator:render_and_collect(bufnr, symbols, "test.py")
-    P(navigator.cache)
+    local _, win_id, symbols = setup_fixture()
+    navigator:render_and_collect(win_id, bufnr, symbols, "test.py")
   end)
   it("render_and_collect collects all items to the qf", function()
     local bufnr = vim.api.nvim_create_buf(false, true)
-    local symbols = setup_fixture()
-    local qf = navigator:render_and_collect(bufnr, symbols, "test.py")
+    local _, win_id, symbols = setup_fixture()
+    local qf = navigator:render_and_collect(win_id, bufnr, symbols, "test.py")
     assert.equals(9, #qf)
   end)
   it("render_and_collect sets expected data in the qf from fixture", function()
     local bufnr = vim.api.nvim_create_buf(false, true)
-    local symbols = setup_fixture()
-    local qf = navigator:render_and_collect(bufnr, symbols, "test.py")
+    local _, win_id, symbols = setup_fixture()
+    local qf = navigator:render_and_collect(win_id, bufnr, symbols, "test.py")
     assert.equals(9, #qf)
     assert.same({ filename = "test.py", lnum = 10, col = 1, text = "[class] MyClass_1" }, qf[1])
     assert.same({ filename = "test.py", lnum = 11, col = 9, text = "[method] __init__" }, qf[2])
