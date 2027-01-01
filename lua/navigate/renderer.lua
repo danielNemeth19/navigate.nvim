@@ -19,6 +19,9 @@ function Renderer:new()
   return instance
 end
 
+
+---@param i integer
+---@param len_methods integer
 function Renderer:_resolve_sign(i, len_methods)
   if i ~= len_methods then
     return self.sign
@@ -46,6 +49,10 @@ function Renderer:treesitter_range_to_cursor_position(capture)
   return pos_string
 end
 
+---@param bufnr integer
+---@param col_start integer
+---@param col_end integer
+---@param group string
 function Renderer:hl_row(bufnr, col_start, col_end, group)
   vim.api.nvim_buf_set_extmark(bufnr, ns, self.row_num, col_start, {
     end_row = self.row_num,
@@ -54,12 +61,20 @@ function Renderer:hl_row(bufnr, col_start, col_end, group)
   })
 end
 
-function Renderer:highlight_class_row(bufnr, len_of_row, len_pos_string)
+---@param bufnr integer
+---@param len_of_row integer
+---@param len_of_pos_string integer
+function Renderer:highlight_class_row(bufnr, len_of_row, len_of_pos_string)
   self:hl_row(bufnr, 0, #self.class_kw, "@keyword.type")
-  self:hl_row(bufnr, #self.class_kw, len_of_row - len_pos_string - 1, "@type")
-  self:hl_row(bufnr, len_of_row - len_pos_string, len_of_row, "@comment")
+  local pos_string_from = len_of_row - len_of_pos_string
+  self:hl_row(bufnr, #self.class_kw,  pos_string_from - 1, "@type")
+  self:hl_row(bufnr, pos_string_from, len_of_row, "@comment")
 end
 
+---@param bufnr integer
+---@param sign string
+---@param len_of_row integer
+---@param len_of_pos_string integer
 function Renderer:highlight_method_row(bufnr, sign, len_of_row, len_of_pos_string)
   self:hl_row(bufnr, 0, #sign, "@punctuation.delimiter")
   local to_method_kw_pos = #sign + 1 + #self.method_kw

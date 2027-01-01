@@ -22,7 +22,7 @@ function Navigate:new(opts)
   return instance
 end
 
----@return integer x_col 
+---@return integer x_col
 ---@return integer y_row
 function Navigate:get_coordinates()
   local center_c = vim.o.columns / 2
@@ -119,25 +119,12 @@ function Navigate:get_symbols()
   return match_result
 end
 
-function Navigate:describe(t, indent)
-  indent = indent or ""
-  for k, v in pairs(t) do
-    if type(v) == "table" then
-      print(indent .. tostring(k) .. ": table (" .. vim.tbl_count(v) .. " entries)")
-      self:describe(v, indent .. "  ")
-    else
-      print(indent .. tostring(k) .. ": " .. type(v))
-    end
-  end
-end
-
 ---@return string # buffer name
 function Navigate:get_filename()
   local current_bufrn = vim.api.nvim_get_current_buf()
   local fn = vim.api.nvim_buf_get_name(current_bufrn)
   return fn
 end
-
 
 ---@param fn string
 ---@param capture navigate.ClassCapture|navigate.MethodCapture
@@ -152,16 +139,22 @@ function Navigate:to_qf(fn, capture)
   return qf_item
 end
 
+---@param main_win_id integer
+---@param row integer
+---@param start_row integer
+---@param start_col integer
 function Navigate:store_in_cache(main_win_id, row, start_row, start_col)
-  -- row here is 0 based - we need the line number of the buffer as key which is 1-based
+  -- row here is 0 based - we need the line number of the buffer as key, which is 1-based
   local buf_lnum = row + 1
-  --- start_row is treesitter range (0-based), we need CursorPosition (1-based)
+  --- start_row is a treesitter range (0-based), we need WindowCursor (1-based)
   local lnum = start_row + 1
-  self.cache[buf_lnum] = {
+  ---@type navigate.WindowCursor
+  local win_cur_position = {
     win_id = main_win_id,
     row = lnum,
     col = start_col
   }
+  self.cache[buf_lnum] = win_cur_position
 end
 
 ---@param main_win_id integer

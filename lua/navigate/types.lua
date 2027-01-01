@@ -1,3 +1,4 @@
+--- TODO: think about grouping start_row/col and end_row/col
 ---Tree-sitter range: 0-indexed (both col and row), end column is exclusive
 ---@class navigate.Range
 ---@field start_row integer
